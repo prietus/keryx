@@ -79,7 +79,39 @@ struct TranscriptLayoutTests {
         #expect(StageWriter.modeSentence(by: "ana", modes: "+mt") == "ana sets modes +mt.")
     }
 
-    @Test("IRC formatting: colours dropped, styles kept, links found")
+    @Test("Colours: codes parsed, digits kept out of the text, and legible on the page")
+    func colours() {
+        let tokens = MessageFormatter.tokens("a \u{03}03verde\u{03} b \u{03}4,12x\u{0F}9 \u{04}FF8800h")
+        #expect(tokens.map(\.text).joined() == "a \u{03}03verde\u{03} b \u{03}4,12x\u{0F}9 \u{04}FF8800h")
+        let read = tokens.filter { !$0.isCode }
+        #expect(read.map(\.text) == ["a ", "verde", " b ", "x", "9 ", "h"])
+        #expect(read[1].style.foreground == .indexed(3))
+        #expect(read[2].style.foreground == nil)
+        #expect(read[3].style.foreground == .indexed(4) && read[3].style.background == .indexed(12))
+        #expect(read[4].style == IRCStyle())
+        #expect(read[5].style.foreground == .rgb(0xFF8800))
+        // 99 is the default colour; a comma with no digit after is just a comma.
+        #expect(MessageFormatter.tokens("\u{03}99,x").last?.text == ",x")
+        #expect(MessageFormatter.tokens("\u{03}04\u{03}99y").last?.style.foreground == nil)
+        // Yellow on white paper and navy on a dark page are pulled towards the ink.
+        var style = IRCStyle()
+        style.foreground = .indexed(8)
+        let onPaper = IRCPalette.resolve(style, paper: 0xFFFFFF, ink: 0x111111)
+        #expect(IRCPalette.contrast(onPaper.foreground!, 0xFFFFFF) >= 3)
+        style.foreground = .indexed(2)
+        let atNight = IRCPalette.resolve(style, paper: 0x1A1B1E, ink: 0xE6E6E6)
+        #expect(IRCPalette.contrast(atNight.foreground!, 0x1A1B1E) >= 3)
+        // Green reads on white as it is.
+        style.foreground = .indexed(3)
+        #expect(IRCPalette.resolve(style, paper: 0xFFFFFF, ink: 0x111111).foreground == 0x009300)
+        // Over its own background a colour is left as sent.
+        style.foreground = .indexed(8)
+        style.background = .indexed(1)
+        #expect(IRCPalette.resolve(style, paper: 0xFFFFFF, ink: 0x111111).foreground == 0xFFFF00)
+        #expect(IRCPalette.table.count == 99)
+    }
+
+    @Test("IRC formatting: codes out of the plain text, styles kept, links found")
     func formatting() {
         #expect(MessageFormatter.plain("\u{02}hola\u{02} \u{03}04,12rojo\u{03} fin") == "hola rojo fin")
         let formatted = MessageFormatter.format("mira https://example.org/a y https://x.y", size: 14)

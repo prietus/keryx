@@ -26,7 +26,7 @@ struct RootView: View {
         }
         // Two light (or two dark) themes share an appearance, so nothing
         // tells the colours to redraw: set the window again instead.
-        .id(model.preferences.theme)
+        .id([model.preferences.theme.rawValue, model.preferences.messageColours ? "colour" : "ink"])
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.preferences.privacyMode {

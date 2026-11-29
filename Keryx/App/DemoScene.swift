@@ -42,6 +42,11 @@ extension AppModel {
         var whisper = ChatLine(timestamp: at(7.4), sender: "helperbot", text: "tu turno de revisión en #swift es el jueves", kind: .notice, msgid: "w1", mentionsMe: true)
         whisper.whisper = true
         lines.append(whisper)
+        if ProcessInfo.processInfo.environment["KERYX_DEMO_COLOURS"] != nil {
+            let rainbow = (0..<16).map { "\u{03}" + String(format: "%02d", $0) + "c\($0)" }.joined(separator: " ")
+            lines.append(ChatLine(timestamp: at(7.45), sender: "zed", text: rainbow, kind: .message, msgid: "c1"))
+            lines.append(ChatLine(timestamp: at(7.46), sender: "zed", text: "\u{03}03verde\u{03} normal \u{02}negrita\u{02} \u{03}08,01amarillo sobre negro\u{03} \u{03}00,04blanco sobre rojo\u{0F} \u{16}inverso\u{16} \u{04}FF8800naranja hex", kind: .message, msgid: "c2"))
+        }
         let media = ProcessInfo.processInfo.environment["KERYX_DEMO_MEDIA"] ?? ""
         if media == "1" || media == "gif" {
             lines.append(ChatLine(timestamp: at(7.5), sender: "bob", text: "un gif: https://upload.wikimedia.org/wikipedia/commons/2/2c/Rotating_earth_%28large%29.gif", kind: .message, msgid: "m1"))

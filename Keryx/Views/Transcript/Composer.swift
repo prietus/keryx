@@ -83,6 +83,15 @@ struct Composer: View {
                             session.notifyTyping(in: buffer, hasText: !new.isEmpty && !new.hasPrefix("/"),
                                                  enabled: model.preferences.sendTyping)
                         }
+                    Menu { FormatMenuItems() } label: {
+                        Image(systemName: "textformat").font(Chrome.row)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .foregroundStyle(Palette.graphite)
+                    .help("Format: bold, italic, colour…")
+                    .padding(.leading, 8)
                     Button { importing = true } label: {
                         Image(systemName: "paperclip").font(Chrome.row)
                     }

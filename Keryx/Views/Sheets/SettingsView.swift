@@ -29,6 +29,8 @@ struct SettingsView: View {
                     Statement(text: "Nick changes only for people who spoke", isOn: $prefs.presenceOnlyForSpeakers)
                     Statement(text: "Nicks in colour", isOn: $prefs.colorNicks,
                               note: "Each person keeps the same colour. Mentions of you stay in blue.")
+                    Statement(text: "Coloured text in messages", isOn: $prefs.messageColours,
+                              note: "Colours others write with are shown, adjusted to read on the page.")
                     Statement(text: "Link previews", isOn: $prefs.linkFootnotes,
                               note: "A card under the line with the page’s title, summary and picture.")
                     if prefs.linkFootnotes {

@@ -67,6 +67,7 @@ struct KeryxCommands: Commands {
             }
             .keyboardShortcut("w", modifiers: [.command, .shift])
         }
+        CommandMenu("Format") { FormatMenuItems() }
         CommandGroup(after: .toolbar) {
             Button(model.showMembers ? String(localized: "Hide Cast") : String(localized: "Show Cast")) { model.showMembers.toggle() }
                 .keyboardShortcut("0", modifiers: [.command, .option])

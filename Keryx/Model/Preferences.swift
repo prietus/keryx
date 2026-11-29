@@ -32,6 +32,13 @@ final class Preferences {
     var animateGIFs: Bool { didSet { defaults.set(animateGIFs, forKey: "animateGIFs") } }
     /// Each nick in its own colour (otherwise all in ink).
     var colorNicks: Bool { didSet { defaults.set(colorNicks, forKey: "colorNicks") } }
+    /// Coloured text (mIRC colour codes) shown in its colours, not all in ink.
+    var messageColours: Bool {
+        didSet {
+            defaults.set(messageColours, forKey: "messageColours")
+            MessageFormatter.showColours = messageColours
+        }
+    }
     /// Thumbnail height in points: 96, 160 or 280.
     var imageSize: Int { didSet { defaults.set(imageSize, forKey: "imageSize") } }
     /// Link titles as footnotes under the line.
@@ -71,7 +78,7 @@ final class Preferences {
     init() {
         defaults.register(defaults: [
             "bodySize": 13.0, "showPresence": true, "presenceOnlyForSpeakers": true,
-            "inlineImages": true, "imageSize": 160, "colorNicks": true, "animateGIFs": true, "linkFootnotes": true, "notifyMentions": true,
+            "inlineImages": true, "imageSize": 160, "colorNicks": true, "messageColours": true, "animateGIFs": true, "linkFootnotes": true, "notifyMentions": true,
             "notifyDirect": true, "sendTyping": true, "keepHistory": true,
             "autoAway": true, "autoAwayMinutes": 15,
             "uploaderField": "file", "uploaderResponse": "text", "preferServerFileHost": true,
@@ -95,6 +102,9 @@ final class Preferences {
         inlineImages = defaults.bool(forKey: "inlineImages")
         imageSize = defaults.integer(forKey: "imageSize")
         colorNicks = defaults.bool(forKey: "colorNicks")
+        let colours = defaults.bool(forKey: "messageColours")
+        messageColours = colours
+        MessageFormatter.showColours = colours
         animateGIFs = defaults.bool(forKey: "animateGIFs")
         linkFootnotes = defaults.bool(forKey: "linkFootnotes")
         compactPreviews = defaults.bool(forKey: "compactPreviews")
