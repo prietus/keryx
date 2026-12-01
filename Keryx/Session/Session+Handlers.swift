@@ -166,6 +166,9 @@ extension Session {
             buffer.membersLoaded = false
             HistoryTrace.log("[\(displayName)] joined \(channel)")
             requestHistory(for: buffer)
+            // /join shows the channel before the server confirms it: the
+            // roster it couldn't ask for then (no-implicit-names) is due now.
+            if isViewing(buffer) { loadMembersIfNeeded(buffer) }
             return
         }
         let account = message.parameter(1).flatMap { $0 == "*" ? nil : $0 } ?? message.tags["account"]

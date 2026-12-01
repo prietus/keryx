@@ -235,6 +235,21 @@ struct SessionTests {
         })
     }
 
+    @Test("/join shows the cast without implicit names: the roster is asked for once the server confirms")
+    func joinLoadsRoster() async throws {
+        await register(caps: "batch message-tags server-time no-implicit-names")
+        guard case let .select(channel) = session.runInput("/join #nuevo", in: session.statusBuffer, replyTo: nil) else {
+            Issue.record("no channel selected")
+            return
+        }
+        session.isViewing = { $0.id == channel.id }
+        session.loadMembersIfNeeded(channel)  // the view asks at once: too early
+        #expect(await sent("JOIN #nuevo"))
+        #expect(await !transport.sent.contains("NAMES #nuevo"))
+        await transport.receive(":me!u@h JOIN #nuevo")
+        #expect(await sent("NAMES #nuevo"))
+    }
+
     @Test("A query follows its peer through a nick change")
     func queryRename() async throws {
         await register()
