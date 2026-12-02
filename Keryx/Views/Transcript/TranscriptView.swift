@@ -367,7 +367,7 @@ private struct EventRow: View {
                     .font(Typeset.noteItalic(model.preferences.bodySize))
                     .foregroundStyle(Palette.graphite)
                 if case let .topic(_, text)? = line.direction, !text.isEmpty {
-                    Text(MessageFormatter.format(text, size: model.preferences.bodySize).text)
+                    Text(MessageFormatter.format(text, size: model.preferences.bodySize, channels: true).text)
                         .font(Typeset.direction(model.preferences.bodySize))
                         .foregroundStyle(Palette.ink)
                         .textSelection(.enabled)
@@ -389,7 +389,7 @@ private struct SystemRow: View {
                     Text(MessageFormatter.plain(line.text))
                         .font(Typeset.code(model.preferences.bodySize))
                 } else {
-                    Text(MessageFormatter.format(line.text, size: model.preferences.bodySize).text)
+                    Text(MessageFormatter.format(line.text, size: model.preferences.bodySize, channels: true).text)
                 }
             }
             .foregroundStyle(line.kind == .error ? Palette.redPencil : Palette.graphite)

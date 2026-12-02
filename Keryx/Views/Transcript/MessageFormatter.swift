@@ -205,7 +205,8 @@ enum MessageFormatter {
         return out
     }
 
-    static func format(_ raw: String, size: CGFloat, highlight: String? = nil) -> FormattedMessage {
+    /// `channels` makes channel names links too, where a click can join them.
+    static func format(_ raw: String, size: CGFloat, highlight: String? = nil, channels: Bool = false) -> FormattedMessage {
         var text = AttributedString()
         for token in tokens(raw) where !token.isCode {
             let style = token.style
@@ -235,6 +236,16 @@ enum MessageFormatter {
             text[lower..<upper].foregroundColor = Palette.bluePencil
         }
         let links = found.map(\.url)
+        if channels {
+            for match in MessageLinks.channels(in: plain) where !found.contains(where: { $0.range.overlaps(match.range) }) {
+                let start = plain.distance(from: plain.startIndex, to: match.range.lowerBound)
+                let length = plain.distance(from: match.range.lowerBound, to: match.range.upperBound)
+                let lower = text.characters.index(text.startIndex, offsetBy: start)
+                let upper = text.characters.index(lower, offsetBy: length)
+                text[lower..<upper].link = MessageLinks.channelURL(match.name)
+                text[lower..<upper].foregroundColor = Palette.bluePencil
+            }
+        }
         if let highlight, !highlight.isEmpty {
             var search = text.startIndex..<text.endIndex
             while let range = text[search].range(of: highlight, options: [.caseInsensitive, .diacriticInsensitive]) {

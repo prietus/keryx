@@ -40,6 +40,35 @@ enum MessageLinks {
             return (url, range)
         }
     }
+
+    private static let channelPattern = try? NSRegularExpression(
+        pattern: #"(?<![^\s(\[<"'«¿¡,;])#[^\s,:\u0007]*[^\s,:\u0007.;!?)\]>"'»]"#)
+
+    /// Channel names written in `text` (`#keryx`, not `#42` or a URL's
+    /// fragment), with their ranges.
+    static func channels(in text: String) -> [(name: String, range: Range<String.Index>)] {
+        guard text.contains("#"), let channelPattern else { return [] }
+        return channelPattern.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+            guard let range = Range(match.range, in: text) else { return nil }
+            let name = String(text[range])
+            guard name.dropFirst().contains(where: { !$0.isNumber && $0 != "#" }) else { return nil }
+            return (name, range)
+        }
+    }
+
+    /// What a channel name links to: handled by the transcript, which joins it.
+    static func channelURL(_ name: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "keryx-channel"
+        components.host = "join"
+        components.queryItems = [URLQueryItem(name: "name", value: name)]
+        return components.url
+    }
+
+    static func channel(from url: URL) -> String? {
+        guard url.scheme == "keryx-channel" else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "name" }?.value
+    }
 }
 
 /// Resolves links by content type, not extension (extension-less CDN links

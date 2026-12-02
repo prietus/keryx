@@ -35,6 +35,16 @@ struct ConversationView: View {
             TranscriptView(session: session, buffer: buffer, find: model.showFind ? findText : nil,
                            replyTo: $replyTo, onReact: { reacting = $0 })
                 .id(buffer.id)
+                // A channel's name in the text: a click goes there, joining first.
+                .environment(\.openURL, OpenURLAction { url in
+                    guard let channel = MessageLinks.channel(from: url) else { return .systemAction }
+                    if let open = session.buffer(named: channel, kind: .channel, createIfMissing: false), open.isJoined {
+                        model.select(open, in: session)
+                    } else {
+                        model.submit("/join \(channel)", in: buffer, of: session, replyTo: nil)
+                    }
+                    return .handled
+                })
             Composer(session: session, buffer: buffer, replyTo: $replyTo, text: $draft, focusToken: $composerFocus,
                      dropped: $droppedFiles)
         }

@@ -111,6 +111,19 @@ struct TranscriptLayoutTests {
         #expect(IRCPalette.table.count == 99)
     }
 
+    @Test("Channel names are links to join; issue numbers and URL fragments aren't")
+    func channelLinks() {
+        let alis = "#musica                 123 :Música en español. Web: https://example.org/a#frag, see #42 (#rock, #jazz.)"
+        #expect(MessageLinks.channels(in: alis).map(\.name) == ["#musica", "#rock", "#jazz"])
+        #expect(MessageLinks.channels(in: "ven a ##linux-es y a #c++!").map(\.name) == ["##linux-es", "#c++"])
+        let url = try! #require(MessageLinks.channelURL("##c++/á"))
+        #expect(MessageLinks.channel(from: url) == "##c++/á")
+        #expect(MessageLinks.channel(from: URL(string: "https://example.org")!) == nil)
+        let formatted = MessageFormatter.format("mira #keryx", size: 14, channels: true)
+        #expect(formatted.text.runs.contains { $0.link.flatMap(MessageLinks.channel(from:)) == "#keryx" })
+        #expect(formatted.links.isEmpty)
+    }
+
     @Test("IRC formatting: codes out of the plain text, styles kept, links found")
     func formatting() {
         #expect(MessageFormatter.plain("\u{02}hola\u{02} \u{03}04,12rojo\u{03} fin") == "hola rojo fin")
