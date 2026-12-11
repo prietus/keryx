@@ -103,6 +103,11 @@ final class Session: Identifiable {
     /// What we've already asked about, by the activity time the server gave:
     /// not asked again on the next reconnect unless something new arrived.
     var probedTargets: [String: String] = [:]
+    /// Channels joined on this connection whose roster the server may still
+    /// be gathering (a bouncer relays JOIN before it has the names).
+    var settlingJoins: Set<String> = []
+    /// How many times a roster that came back without us was asked for again.
+    var rosterRetries: [String: Int] = [:]
     var catchUpPages: [String: Int] = [:]
     var serverSignalsHistoryEnd = false
     var aroundAwaitingBatch = false
@@ -153,6 +158,8 @@ final class Session: Identifiable {
     static let deepPageSize = 500
     nonisolated(unsafe) static var historyReplyTimeout: Duration = .seconds(90)
     nonisolated(unsafe) static var probeReplyTimeout: Duration = .seconds(10)
+    nonisolated(unsafe) static var rosterRetryDelay: Duration = .milliseconds(1500)
+    static let rosterRetryLimit = 4
     static let maxSeekPages = 5
     static let aroundContextSize = 30
     static let whoxToken = "742"
@@ -207,6 +214,8 @@ final class Session: Identifiable {
         openBatches = [:]
         targetProbeQueue = []
         pendingProbeStamps = [:]
+        settlingJoins = []
+        rosterRetries = [:]
         probingTarget = nil
         probeToken += 1
         enabledCaps = []
@@ -551,8 +560,10 @@ final class Session: Identifiable {
             }
         case .namReply: handleNamesReply(message)
         case .endOfNames:
-            if let channel = message.parameter(1) {
-                buffer(named: channel, kind: .channel, createIfMissing: false)?.membersLoaded = true
+            if let channel = message.parameter(1),
+               let buffer = buffer(named: channel, kind: .channel, createIfMissing: false) {
+                buffer.membersLoaded = true
+                retryRosterIfPartial(buffer)
             }
         case .whoReply: handleWhoReply(message)
         case .whoSpcRpl: handleWhoxReply(message)

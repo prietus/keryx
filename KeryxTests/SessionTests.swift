@@ -250,6 +250,31 @@ struct SessionTests {
         #expect(await sent("NAMES #nuevo"))
     }
 
+    @Test("A roster that comes back without us is asked for again")
+    func partialRosterRetried() async throws {
+        Session.rosterRetryDelay = .milliseconds(20)
+        await register(caps: "batch message-tags server-time no-implicit-names")
+        guard case let .select(channel) = session.runInput("/join #lento", in: session.statusBuffer, replyTo: nil) else {
+            Issue.record("no channel selected")
+            return
+        }
+        session.isViewing = { $0.id == channel.id }
+        await transport.receive(":me!u@h JOIN #lento")
+        #expect(await sent("NAMES #lento"))
+        // The bouncer hasn't the names yet: an empty list.
+        await transport.receive(":srv 366 me #lento :End of /NAMES list")
+        #expect(await eventually { await self.transport.sent.filter { $0 == "NAMES #lento" }.count == 2 })
+        await transport.receive(":srv 353 me = #lento :me @ana")
+        await transport.receive(":srv 366 me #lento :End of /NAMES list")
+        #expect(await eventually { channel.members.count == 2 })
+        // The read marker says the channel is whole now: once more, to be sure.
+        await transport.receive(":srv MARKREAD #lento *")
+        #expect(await eventually { await self.transport.sent.filter { $0 == "NAMES #lento" }.count == 3 })
+        await transport.receive(":srv MARKREAD #lento *")
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(await transport.sent.filter { $0 == "NAMES #lento" }.count == 3)
+    }
+
     @Test("A query follows its peer through a nick change")
     func queryRename() async throws {
         await register()

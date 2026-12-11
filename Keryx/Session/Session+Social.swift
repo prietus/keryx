@@ -149,6 +149,30 @@ extension Session {
         }
     }
 
+    /// We are in every channel we've joined: a roster without us was cut
+    /// short (soju answers NAMES from a cache it fills after relaying JOIN).
+    func retryRosterIfPartial(_ buffer: Buffer) {
+        guard buffer.isJoined, !buffer.members.contains(where: { equal($0.nick, currentNick) }) else { return }
+        let key = fold(buffer.name)
+        let attempt = rosterRetries[key, default: 0]
+        buffer.membersLoaded = false
+        guard attempt < Self.rosterRetryLimit else { return }
+        rosterRetries[key] = attempt + 1
+        Task { [weak self, weak buffer] in
+            try? await Task.sleep(for: Self.rosterRetryDelay)
+            guard let self, let buffer, self.isViewing(buffer) else { return }
+            self.loadMembersIfNeeded(buffer)
+        }
+    }
+
+    /// The bouncer's read marker for a channel just joined arrives once it
+    /// holds the whole channel: a roster asked for before that may be partial.
+    func rosterSettled(_ buffer: Buffer) {
+        guard settlingJoins.remove(fold(buffer.name)) != nil, buffer.membersLoaded else { return }
+        buffer.membersLoaded = false
+        if isViewing(buffer) { loadMembersIfNeeded(buffer) }
+    }
+
     // MARK: - Typing (+typing)
 
     func notifyTyping(in buffer: Buffer, hasText: Bool, enabled: Bool) {

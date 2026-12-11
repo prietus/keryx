@@ -325,6 +325,7 @@ extension Session {
         guard let target = message.first,
               let buffer = buffer(named: target, kind: isupport.isChannel(target) ? .channel : .query,
                                   createIfMissing: false) else { return }
+        if buffer.kind == .channel { rosterSettled(buffer) }
         let arg = message.parameter(1) ?? "*"
         guard arg.hasPrefix("timestamp="),
               let date = Self.timeFormatter.date(from: String(arg.dropFirst("timestamp=".count))) else { return }

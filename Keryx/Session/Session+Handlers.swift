@@ -164,6 +164,8 @@ extension Session {
             guard !historical else { return }
             buffer.isJoined = true
             buffer.membersLoaded = false
+            settlingJoins.insert(fold(buffer.name))
+            rosterRetries[fold(buffer.name)] = nil
             HistoryTrace.log("[\(displayName)] joined \(channel)")
             requestHistory(for: buffer)
             // /join shows the channel before the server confirms it: the
