@@ -58,6 +58,8 @@ final class Preferences {
     /// Masks every nick with a stable pseudonym (screenshots, streaming).
     var privacyMode = false
 
+    /// The MPD server `/mpd` asks, as `[password@]host[:port]`; empty when unset.
+    var mpdServer: String { didSet { defaults.set(mpdServer, forKey: "mpdServer") } }
     // Custom uploader (0x0-style), used when the server has no FILEHOST.
     var uploaderURL: String { didSet { defaults.set(uploaderURL, forKey: "uploaderURL") } }
     var uploaderField: String { didSet { defaults.set(uploaderField, forKey: "uploaderField") } }
@@ -115,6 +117,7 @@ final class Preferences {
         autoAway = defaults.bool(forKey: "autoAway")
         autoAwayMinutes = defaults.integer(forKey: "autoAwayMinutes")
         awayMessage = defaults.string(forKey: "awayMessage") ?? ""
+        mpdServer = defaults.string(forKey: "mpdServer") ?? ""
         uploaderURL = defaults.string(forKey: "uploaderURL") ?? ""
         uploaderField = defaults.string(forKey: "uploaderField") ?? "file"
         uploaderToken = defaults.string(forKey: "uploaderToken") ?? ""

@@ -1,6 +1,126 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "/mpd [set host[:port] | clear]" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/mpd [set host[:puerto] | clear]"
+          }
+        }
+      }
+    },
+    "Shares what your MPD server is playing; set tells Keryx where it is." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparte lo que suena en tu servidor MPD; con set le dices a Keryx dónde está."
+          }
+        }
+      }
+    },
+    "Usage: /mpd set host[:port]" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uso: /mpd set host[:puerto]"
+          }
+        }
+      }
+    },
+    "MPD server: %@. Now /mpd shares what it’s playing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor MPD: %@. Ahora /mpd comparte lo que suena."
+          }
+        }
+      }
+    },
+    "MPD server forgotten." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor MPD olvidado."
+          }
+        }
+      }
+    },
+    "No MPD server yet. Set one with /mpd set host[:port]." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay servidor MPD. Indica uno con /mpd set host[:puerto]."
+          }
+        }
+      }
+    },
+    "MPD isn’t playing anything right now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MPD no está reproduciendo nada ahora."
+          }
+        }
+      }
+    },
+    "Couldn’t ask MPD at %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido preguntar a MPD en %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "none" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ninguno"
+          }
+        }
+      }
+    },
+    "MPD server: %@. Usage: /mpd [set host[:port] | clear]" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor MPD: %@. Uso: /mpd [set host[:puerto] | clear]"
+          }
+        }
+      }
+    },
+    "that isn’t an MPD server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eso no es un servidor MPD"
+          }
+        }
+      }
+    },
+    "no answer" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin respuesta"
+          }
+        }
+      }
+    },
     "Format" : {
       "localizations" : {
         "es" : {

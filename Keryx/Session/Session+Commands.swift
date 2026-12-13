@@ -14,6 +14,9 @@ enum CommandOutcome {
     case editProfile
     /// Ask the system what's playing and send it as an action here.
     case nowPlaying(Buffer)
+    /// `/mpd`: with arguments, sets or shows the server; without, shares
+    /// what it's playing as an action here.
+    case mpd(Buffer, [String])
     /// Run one of the user's scripts; the raw arguments after /exec.
     case exec(Buffer, String)
 }
@@ -74,6 +77,7 @@ struct SlashCommand: Identifiable, Sendable {
         .init(name: "exec", usage: String(localized: "/exec [-o] script [args] | -kill"), summary: String(localized: "Runs one of your scripts and shows its output; -o sends it here.")),
         .init(name: "lang", usage: String(localized: "/lang [code | auto | off]"), summary: String(localized: "Spelling and word suggestions for this conversation, in a language or detected.")),
         .init(name: "np", usage: String(localized: "/np"), summary: String(localized: "Shares what you’re listening to or watching (from the menu bar’s Now Playing).")),
+        .init(name: "mpd", usage: String(localized: "/mpd [set host[:port] | clear]"), summary: String(localized: "Shares what your MPD server is playing; set tells Keryx where it is.")),
         .init(name: "react", usage: String(localized: "/react emoji"), summary: String(localized: "Reacts to the latest message.")),
         .init(name: "delete", usage: String(localized: "/delete"), summary: String(localized: "Deletes your latest message (draft/message-redaction).")),
         .init(name: "ctcp", usage: String(localized: "/ctcp nick VERSION|PING|TIME"), summary: String(localized: "Sends a CTCP query.")),
@@ -445,6 +449,9 @@ extension Session {
                 setSpellingLanguage(match, for: buffer.name)
                 note(String(localized: "Spelling here: \(match)."), in: buffer)
             }
+
+        case "mpd":
+            return .mpd(buffer, args)
 
         case "np", "nowplaying":
             guard buffer.kind != .status else { usage("np", in: buffer); return .none }

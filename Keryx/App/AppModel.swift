@@ -290,6 +290,46 @@ final class AppModel {
     }
 
     /// Runs the composer's text and applies what the command asks of the UI.
+    /// `/mpd set host[:port]`, `/mpd clear`, `/mpd server`, or plain `/mpd`.
+    private func runMPD(_ arguments: [String], in target: Buffer, of session: Session) {
+        switch arguments.first?.lowercased() {
+        case "set":
+            guard arguments.count == 2, let server = MPDClient.Server(arguments[1]) else {
+                session.note(String(localized: "Usage: /mpd set host[:port]"), in: target, kind: .error)
+                return
+            }
+            preferences.mpdServer = arguments[1]
+            session.note(String(localized: "MPD server: \(server.display). Now /mpd shares what it’s playing."), in: target)
+        case "clear", "unset":
+            preferences.mpdServer = ""
+            session.note(String(localized: "MPD server forgotten."), in: target)
+        case nil:
+            guard let server = MPDClient.Server(preferences.mpdServer) else {
+                session.note(String(localized: "No MPD server yet. Set one with /mpd set host[:port]."), in: target, kind: .error)
+                return
+            }
+            Task {
+                do {
+                    guard let track = try await MPDClient.nowPlaying(on: server) else {
+                        session.note(String(localized: "MPD isn’t playing anything right now."), in: target)
+                        return
+                    }
+                    if target.kind == .status {
+                        session.note(NowPlaying.action(for: track), in: target)
+                    } else {
+                        session.sendMessage(NowPlaying.action(for: track), to: target, action: true)
+                    }
+                } catch {
+                    session.note(String(localized: "Couldn’t ask MPD at \(server.display): \(error.localizedDescription)"),
+                                 in: target, kind: .error)
+                }
+            }
+        default:
+            let shown = MPDClient.Server(preferences.mpdServer)?.display ?? String(localized: "none")
+            session.note(String(localized: "MPD server: \(shown). Usage: /mpd [set host[:port] | clear]"), in: target)
+        }
+    }
+
     func submit(_ text: String, in buffer: Buffer, of session: Session, replyTo: String?) {
         switch session.runInput(text, in: buffer, replyTo: replyTo) {
         case .none: break
@@ -323,6 +363,8 @@ final class AppModel {
                                  in: target, kind: .error)
                 }
             }
+        case let .mpd(target, arguments):
+            runMPD(arguments, in: target, of: session)
         case .listHighlights:
             session.note(preferences.highlightWords.isEmpty
                          ? String(localized: "Only your nick highlights you. Add words with /highlight add word.")

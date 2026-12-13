@@ -1,4 +1,5 @@
 import AppKit
+import Network
 
 /// What you're listening to or watching, for `/np`.
 ///
@@ -171,5 +172,186 @@ private extension String {
     var nilIfBlank: String? {
         let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+// MARK: - MPD
+
+/// Asks a Music Player Daemon what it's playing, for `/mpd`.
+enum MPDClient {
+    /// `[password@]host[:port]`; the port defaults to 6600.
+    struct Server: Equatable, Sendable {
+        var host: String
+        var port: UInt16 = 6600
+        var password: String?
+
+        /// Without the password, for showing.
+        var display: String { host.contains(":") ? "[\(host)]:\(port)" : "\(host):\(port)" }
+
+        init?(_ text: String) {
+            var rest = Substring(text.trimmingCharacters(in: .whitespaces))
+            for scheme in ["mpd://", "tcp://"] where rest.lowercased().hasPrefix(scheme) {
+                rest = rest.dropFirst(scheme.count)
+            }
+            if let at = rest.lastIndex(of: "@") {
+                password = String(rest[..<at])
+                rest = rest[rest.index(after: at)...]
+            }
+            if rest.hasPrefix("["), let close = rest.firstIndex(of: "]") {
+                host = String(rest[rest.index(after: rest.startIndex)..<close])
+                let tail = rest[rest.index(after: close)...]
+                if tail.hasPrefix(":") {
+                    guard let number = UInt16(tail.dropFirst()), number > 0 else { return nil }
+                    port = number
+                } else if !tail.isEmpty { return nil }
+            } else if let colon = rest.lastIndex(of: ":"), rest.firstIndex(of: ":") == colon {
+                host = String(rest[..<colon])
+                guard let number = UInt16(rest[rest.index(after: colon)...]), number > 0 else { return nil }
+                port = number
+            } else {
+                host = String(rest)
+            }
+            guard !host.isEmpty, !host.contains(where: \.isWhitespace) else { return nil }
+        }
+    }
+
+    enum Failure: LocalizedError {
+        case notMPD, refused(String), timedOut
+
+        var errorDescription: String? {
+            switch self {
+            case .notMPD: String(localized: "that isn’t an MPD server")
+            case let .refused(reason): reason
+            case .timedOut: String(localized: "no answer")
+            }
+        }
+    }
+
+    /// The `status` and `currentsong` replies as a track; nil when stopped
+    /// or paused, or when there's no song.
+    static func track(from reply: String) -> NowPlaying.Track? {
+        var fields: [String: String] = [:]
+        for line in reply.split(whereSeparator: \.isNewline) {
+            guard let colon = line.range(of: ": ") else { continue }
+            let key = line[..<colon.lowerBound].lowercased()
+            if fields[key] == nil { fields[key] = String(line[colon.upperBound...]) }
+        }
+        guard fields["state"] == "play" else { return nil }
+        let file = fields["file"].map { ($0 as NSString).lastPathComponent }
+            .map { $0.contains("://") ? $0 : ($0 as NSString).deletingPathExtension }
+        guard let title = [fields["title"], fields["name"], file].compactMap({ $0 }).first(where: { !$0.isEmpty }) else {
+            return nil
+        }
+        // A radio stream names itself in Name and the song in Title.
+        let artist = fields["artist"] ?? fields["albumartist"] ?? (fields["title"] != nil ? fields["name"] : nil)
+        return NowPlaying.Track(title: title, artist: artist, album: fields["album"], player: "MPD")
+    }
+
+    /// Quotes an argument the way the MPD protocol wants.
+    static func quoted(_ text: String) -> String {
+        "\"" + text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    }
+
+    static func nowPlaying(on server: Server, timeout: Duration = .seconds(5)) async throws -> NowPlaying.Track? {
+        guard let port = NWEndpoint.Port(rawValue: server.port) else { throw Failure.notMPD }
+        let connection = NWConnection(host: NWEndpoint.Host(server.host), port: port, using: .tcp)
+        let conversation = Conversation(connection: connection, password: server.password)
+        return try await withTaskCancellationHandler {
+            try await withThrowingTaskGroup(of: NowPlaying.Track?.self) { group in
+                group.addTask { try await conversation.run() }
+                group.addTask {
+                    try await Task.sleep(for: timeout)
+                    throw Failure.timedOut
+                }
+                defer {
+                    group.cancelAll()
+                    connection.cancel()
+                }
+                return try await group.next() ?? nil
+            }
+        } onCancel: {
+            connection.cancel()
+        }
+    }
+
+    /// One exchange: greeting, optional password, status and current song.
+    private final class Conversation: @unchecked Sendable {
+        let connection: NWConnection
+        let password: String?
+        private let queue = DispatchQueue(label: "im.keryx.mpd")
+        private var buffer = Data()
+        private var continuation: CheckedContinuation<NowPlaying.Track?, Error>?
+        private var greeted = false
+
+        init(connection: NWConnection, password: String?) {
+            self.connection = connection
+            self.password = password
+        }
+
+        func run() async throws -> NowPlaying.Track? {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async {
+                    self.continuation = continuation
+                    self.connection.stateUpdateHandler = { [weak self] state in
+                        switch state {
+                        case let .failed(error), let .waiting(error): self?.finish(.failure(error))
+                        case .cancelled: self?.finish(.failure(CancellationError()))
+                        default: break
+                        }
+                    }
+                    self.connection.start(queue: self.queue)
+                    self.receive()
+                }
+            }
+        }
+
+        private func finish(_ result: Result<NowPlaying.Track?, Error>) {
+            guard let continuation else { return }
+            self.continuation = nil
+            connection.stateUpdateHandler = nil
+            connection.cancel()
+            continuation.resume(with: result)
+        }
+
+        private func receive() {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, error in
+                guard let self else { return }
+                if let data { self.buffer.append(data) }
+                self.digest()
+                guard self.continuation != nil else { return }
+                if let error { self.finish(.failure(error)) } else if done { self.finish(.failure(Failure.notMPD)) } else {
+                    self.receive()
+                }
+            }
+        }
+
+        private func digest() {
+            guard buffer.count < 1_000_000 else { return finish(.failure(Failure.notMPD)) }
+            let text = String(decoding: buffer, as: UTF8.self)
+            if !greeted {
+                guard let end = text.firstIndex(of: "\n") else {
+                    if buffer.count > 512 { finish(.failure(Failure.notMPD)) }
+                    return
+                }
+                guard text.hasPrefix("OK MPD") else { return finish(.failure(Failure.notMPD)) }
+                greeted = true
+                buffer = Data(text[text.index(after: end)...].utf8)
+                var request = "command_list_begin\n"
+                if let password, !password.isEmpty { request += "password \(MPDClient.quoted(password))\n" }
+                request += "status\ncurrentsong\ncommand_list_end\n"
+                connection.send(content: Data(request.utf8), completion: .contentProcessed { [weak self] error in
+                    if let error { self?.finish(.failure(error)) }
+                })
+                return digest()
+            }
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+            guard text.hasSuffix("\n"), let last = lines.dropLast().last else { return }
+            if last == "OK" {
+                finish(.success(MPDClient.track(from: text)))
+            } else if last.hasPrefix("ACK") {
+                let reason = last.range(of: "} ").map { String(last[$0.upperBound...]) } ?? String(last)
+                finish(.failure(Failure.refused(reason)))
+            }
+        }
     }
 }
